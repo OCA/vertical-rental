@@ -7,12 +7,12 @@
         <field name="arch" type="xml">
             <page name="page_pack" position="inside">
                 <group name="group_found_pack">
-                    <field name="used_pack_line_count" invisible="1" />
+                    <!-- <field name="used_pack_line_count" invisible="True" /> -->
                 </group>
             </page>
             <page name="page_pack" position="attributes">
-                <attribute name="attrs">
-                    {'invisible': ['&amp;', ('used_pack_line_count', '=', 0), ('pack_ok', '=', False)]}
+                <attribute name="invisible">
+                    used_pack_line_count == 0 and not pack_ok
                 </attribute>
             </page>
         </field>
@@ -24,15 +24,8 @@
         <field name="inherit_id" ref="product.product_template_only_form_view" />
         <field name="arch" type="xml">
             <page name="page_pack" position="attributes">
-                <attribute name="attrs">
-                    {'invisible': [
-                        '|',
-                        ('product_variant_count', '>', 1),
-                        '&amp;',
-                            ('used_pack_line_count', '=', 0),
-                            ('pack_ok', '=', False)
-                        ]
-                    }
+                <attribute name="invisible">
+                    product_variant_count > 1 or (used_pack_line_count == 0 and not pack_ok)
                 </attribute>
             </page>
             <page name="page_pack" position="inside">
@@ -42,7 +35,7 @@
                             <field
                                 name="used_in_pack_line_ids"
                                 nolabel="1"
-                                attrs="{'readonly': [('id', '=', False)]}"
+                                readonly="id == False"
                             />
                         </group>
                     </group>
@@ -62,28 +55,26 @@
                         <field
                             name="used_in_pack_line_ids"
                             nolabel="1"
-                            context="{'default_parent_product_id': active_id}"
+                            context="{'default_parent_product_id': id}"
                         >
-                            <tree editable="bottom">
+                            <list editable="bottom">
                                 <field name="product_id" />
                                 <field name="parent_product_id" />
                                 <field name="quantity" />
-                            </tree>
+                            </list>
                         </field>
                     </group>
                 </group>
             </group>
             <xpath expr="//field[@name='pack_line_ids']" position="inside">
-                <tree editable="bottom">
+                <list editable="bottom">
                     <field name="product_id" />
                     <field name="parent_product_id" />
                     <field name="quantity" />
-                </tree>
+                </list>
             </xpath>
             <xpath expr="//field[@name='pack_line_ids']" position="attributes">
-                <attribute
-                    name="context"
-                >{'default_parent_product_id': active_id}</attribute>
+                <attribute name="context">{'default_parent_product_id': id}</attribute>
             </xpath>
         </field>
     </record>

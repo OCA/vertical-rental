@@ -2,7 +2,7 @@
 
 {
     "name": "Rental Product Pack",
-    "version": "16.0.1.0.0",
+    "version": "18.0.1.0.0",
     "category": "Rental",
     "summary": "Manage rentals with product packs",
     "usage": """
@@ -37,7 +37,8 @@ Create a rental order:
 Hint:
 Refer to the usage information of the OCA module product_pack to learn how to
 define product packs.
-Please note, that this module does not include the behavior of the module sale_product_pack.
+Please note, that this module does not include the behavior of the
+module sale_product_pack.
 """,
     "author": "elego Software Solutions GmbH, Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/vertical-rental",
