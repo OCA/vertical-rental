@@ -284,27 +284,12 @@ class ProductProduct(models.Model):
                 "uom_id": uom.id,
                 "uom_po_id": uom.id,
                 "rental": True,
-                "income_analytic_account_id": product.income_analytic_account_id.id,
-                "expense_analytic_account_id": product.expense_analytic_account_id.id,
                 "list_price": price,
                 "name": name,
                 "default_code": default_code,
             }
         )
         return rental_service
-
-    def _update_rental_service_analytic_account(self, vals):
-        self.ensure_one()
-        analytic_vals = {}
-        if "income_analytic_account_id" in vals:
-            analytic_vals["income_analytic_account_id"] = vals.get(
-                "income_analytic_account_id", False
-            )
-        if "expense_analytic_account_id" in vals:
-            analytic_vals["expense_analytic_account_id"] = vals.get(
-                "expense_analytic_account_id", False
-            )
-        self.rental_service_ids.write(analytic_vals)
 
     def _update_rental_service_default_code(self, vals):
         self.ensure_one()
@@ -375,12 +360,6 @@ class ProductProduct(models.Model):
                         "hour", p, p.rental_price_hour
                     )
                     p.product_rental_hour_id = service_product
-            # update analytic account for service product
-            if (
-                "income_analytic_account_id" in vals
-                or "expense_analytic_account_id" in vals
-            ):
-                p._update_rental_service_analytic_account(vals)
             # update defaul_code of related rental services
             if vals.get("default_code", False) and p.rental_service_ids:
                 p._update_rental_service_default_code(vals)
@@ -436,22 +415,5 @@ class ProductProduct(models.Model):
                 if "rental_price_hour" in vals:
                     del vals["rental_price_hour"]
         res = super().create(vals_list)
-        for vals in vals_list:
-            if "income_analytic_account_id" in vals:
-                ext_vals["income_analytic_account_id"] = vals.get(
-                    "income_analytic_account_id", False
-                )
-            else:
-                ext_vals["income_analytic_account_id"] = (
-                    res.income_analytic_account_id.id
-                )
-            if "expense_analytic_account_id" in vals:
-                ext_vals["expense_analytic_account_id"] = vals.get(
-                    "expense_analytic_account_id", False
-                )
-            else:
-                ext_vals["expense_analytic_account_id"] = (
-                    res.expense_analytic_account_id.id
-                )
         res.write(ext_vals)
         return res

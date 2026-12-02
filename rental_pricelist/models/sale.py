@@ -69,10 +69,6 @@ class SaleOrderLine(models.Model):
                 # )
         elif not self.rental and self.display_product_id:
             self.product_id = self.display_product_id
-        if self.product_id and self.product_id.income_analytic_account_id:
-            self.analytic_distribution = {
-                str(self.product_id.income_analytic_account_id.id): 100
-            }
 
     @api.onchange("display_product_id")
     def onchange_display_product_id(self):

@@ -69,27 +69,6 @@ class TestRentalPricelist(RentalStockCommon):
         if not usd.active:
             usd.active = True
 
-        cls.analytic_plan = cls.env["account.analytic.plan"].create(
-            {
-                "name": "Analytic Plan",
-            }
-        )
-
-        cls.analytic_account_A = cls.env["account.analytic.account"].create(
-            {
-                "name": "Analytic Account A",
-                "code": "100001",
-                "plan_id": cls.analytic_plan.id,
-            }
-        )
-        cls.analytic_account_B = cls.env["account.analytic.account"].create(
-            {
-                "name": "Analytic Account B",
-                "code": "100002",
-                "plan_id": cls.analytic_plan.id,
-            }
-        )
-
         # Product Created A, B, C
         ProductObj = cls.env["product.product"]
         cls.productA = ProductObj.create(
@@ -105,8 +84,6 @@ class TestRentalPricelist(RentalStockCommon):
                 "rental_price_week": 400,
                 "rental_price_day": 100,
                 "rental_price_hour": 10,
-                "income_analytic_account_id": cls.analytic_account_A.id,
-                "expense_analytic_account_id": cls.analytic_account_A.id,
             }
         )
         cls.productB = ProductObj.create(
@@ -183,13 +160,10 @@ class TestRentalPricelist(RentalStockCommon):
                 "rental_price_week": 800,
                 "rental_price_day": 200,
                 "rental_price_hour": 20,
-                "income_analytic_account_id": self.analytic_account_B.id,
-                "expense_analytic_account_id": self.analytic_account_B.id,
             }
         )
         # check service products of product A
         check_hour_A = check_day_A = check_month_A = check_week_A = False
-        check_income_aa_A = check_expense_aa_A = False
         self.assertEqual(len(self.productA.rental_service_ids), 4)
         for p in self.productA.rental_service_ids:
             if p.uom_id == self.uom_month:
@@ -204,23 +178,13 @@ class TestRentalPricelist(RentalStockCommon):
             if p.uom_id == self.uom_week:
                 self.assertEqual(p.lst_price, 400)
                 check_week_A = True
-            if p.income_analytic_account_id == self.productA.income_analytic_account_id:
-                check_income_aa_A = True
-            if (
-                p.expense_analytic_account_id
-                == self.productA.expense_analytic_account_id
-            ):
-                check_expense_aa_A = True
         self.assertTrue(check_hour_A)
         self.assertTrue(check_day_A)
         self.assertTrue(check_month_A)
         self.assertTrue(check_week_A)
-        self.assertTrue(check_income_aa_A)
-        self.assertTrue(check_expense_aa_A)
 
         # check service products of product B
         check_hour_B = check_day_B = check_month_B = False
-        check_income_aa_B = check_expense_aa_B = False
         self.assertEqual(len(self.productB.rental_service_ids), 4)
         for p in self.productB.rental_service_ids:
             if p.uom_id == self.uom_month:
@@ -235,20 +199,10 @@ class TestRentalPricelist(RentalStockCommon):
             if p.uom_id == self.uom_week:
                 self.assertEqual(p.lst_price, 800)
                 check_week_B = True
-
-            if p.income_analytic_account_id == self.productB.income_analytic_account_id:
-                check_income_aa_B = True
-            if (
-                p.expense_analytic_account_id
-                == self.productB.expense_analytic_account_id
-            ):
-                check_expense_aa_B = True
         self.assertTrue(check_hour_B)
         self.assertTrue(check_day_B)
         self.assertTrue(check_month_B)
         self.assertTrue(check_week_B)
-        self.assertTrue(check_income_aa_B)
-        self.assertTrue(check_expense_aa_B)
 
     def test_01_rental_onchange_productA(self):
         """

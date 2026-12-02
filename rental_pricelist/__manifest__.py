@@ -46,7 +46,6 @@ Please also see the usage section of sale_rental and rental_base module.
     "website": "https://github.com/OCA/vertical-rental",
     "depends": [
         "rental_base",
-        "product_analytic",
     ],
     "data": [
         "views/sale_view.xml",
