@@ -1,0 +1,649 @@
+# Part of rental-vertical See LICENSE file for full copyright and licensing details.
+import base64
+import io
+import logging
+
+from dateutil.relativedelta import relativedelta
+from PIL import Image
+
+from odoo import exceptions, fields
+from odoo.exceptions import ValidationError
+
+from odoo.addons.rental_base.tests.stock_common import RentalStockCommon
+
+log = logging.getLogger(__name__)
+
+
+def _run_sol_onchange_display_product_id(line):
+    line.onchange_display_product_id()  # product_id, rental changed
+    line.product_id_change()
+    line.onchange_rental()  # product_id changed again
+    line.product_id_change()  # product_uom changed
+    line.product_uom_change()
+    line.rental_product_id_change()  # set start end date manually
+
+
+def _run_sol_onchange_date(line, start_date=False, end_date=False):
+    if start_date:
+        line.start_date = start_date
+    if end_date:
+        line.end_date = end_date
+    line.onchange_start_end_date()  # number_of_time_unit changed
+    line.rental_qty_number_of_days_change()  # product_uom_qty changed
+    line.product_uom_change()
+
+
+def _run_sol_onchange_product_uom(line, product_uom):
+    line.product_uom = product_uom
+    line.product_uom_change()
+    line.product_id_change()
+    line.onchange_start_end_date()
+    line.rental_qty_number_of_days_change()
+    line.product_uom_change()
+
+
+def _run_sol_onchange_can_sell_rental(line, can_sell_rental):
+    line.can_sell_rental = can_sell_rental
+    line.onchange_can_sell_rental()
+    line.onchange_rental()
+    line.product_id_change()
+    line.product_uom_change()
+
+
+def _run_sol_onchange_rental(line, rental):
+    line.rental = rental
+    line.onchange_rental()
+    line.onchange_can_sell_rental()
+    line.rental_product_id_change()
+    line.product_id_change()
+    line.product_uom_change()
+
+
+class TestRentalPricelist(RentalStockCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env = cls.env(context=dict(cls.env.context, tracking_disable=True))
+
+        usd = cls.env.ref("base.USD")
+        if not usd.active:
+            usd.active = True
+
+        # Product Created A, B, C
+        ProductObj = cls.env["product.product"]
+        cls.productA = ProductObj.create(
+            {
+                "name": "Product A",
+                "type": "consu",
+                "rental": True,
+                "rental_of_month": True,
+                "rental_of_week": True,
+                "rental_of_day": True,
+                "rental_of_hour": True,
+                "rental_price_month": 1000,
+                "rental_price_week": 400,
+                "rental_price_day": 100,
+                "rental_price_hour": 10,
+            }
+        )
+        cls.productB = ProductObj.create(
+            {
+                "name": "Product B",
+                "type": "consu",
+                "rental": True,
+            }
+        )
+        cls.productC = ProductObj.create(
+            {
+                "name": "Product C",
+                "type": "consu",
+                "rental": True,
+            }
+        )
+        cls.productD = ProductObj.create(
+            {
+                "name": "Product D",
+                "type": "consu",
+                "rental": True,
+            }
+        )
+        cls.productE = ProductObj.create(
+            {
+                "name": "Product E",
+                "type": "consu",
+                "rental": True,
+                "rental_of_day": True,
+                "rental_price_day": 500,
+                "default_code": "PRD-E123",
+            }
+        )
+        cls.productF = ProductObj.create(
+            {
+                "name": "Product F",
+                "type": "consu",
+                "rental": True,
+                "rental_of_hour": True,
+                "rental_price_hour": 1000,
+            }
+        )
+        cls.today = fields.Date.today()
+        cls.tomorrow = cls.today + relativedelta(days=1)
+        cls.date_28_day_later = cls.today + relativedelta(days=28)
+        cls.date_63_day_later = cls.today + relativedelta(days=63)
+        cls.date_one_month_later = cls.today + relativedelta(months=1)
+        cls.date_two_month_later = cls.today + relativedelta(months=2)
+        cls.date_three_month_later = cls.today + relativedelta(months=3)
+        cls.rental_order = (
+            cls.env["sale.order"]
+            .with_context(default_type_id=cls.rental_sale_type.id)
+            .create(
+                {
+                    "partner_id": cls.partnerA.id,
+                    "pricelist_id": cls.test_pricelist.id,
+                }
+            )
+        )
+
+    def test_00_auto_create_service_product(self):
+        """
+        check functions that create the rental service automatically.
+        services of productA was created by using function create()
+        services of productB will be created by using function write()
+        """
+        self.productB.write(
+            {
+                "rental_of_month": True,
+                "rental_of_week": True,
+                "rental_of_day": True,
+                "rental_of_hour": True,
+                "rental_price_month": 2000,
+                "rental_price_week": 800,
+                "rental_price_day": 200,
+                "rental_price_hour": 20,
+            }
+        )
+        # check service products of product A
+        check_hour_A = check_day_A = check_month_A = check_week_A = False
+        self.assertEqual(len(self.productA.rental_service_ids), 4)
+        for p in self.productA.rental_service_ids:
+            if p.uom_id == self.uom_month:
+                self.assertEqual(p.lst_price, 1000)
+                check_month_A = True
+            if p.uom_id == self.uom_day:
+                self.assertEqual(p.lst_price, 100)
+                check_day_A = True
+            if p.uom_id == self.uom_hour:
+                self.assertEqual(p.lst_price, 10)
+                check_hour_A = True
+            if p.uom_id == self.uom_week:
+                self.assertEqual(p.lst_price, 400)
+                check_week_A = True
+        self.assertTrue(check_hour_A)
+        self.assertTrue(check_day_A)
+        self.assertTrue(check_month_A)
+        self.assertTrue(check_week_A)
+
+        # check service products of product B
+        check_hour_B = check_day_B = check_month_B = False
+        self.assertEqual(len(self.productB.rental_service_ids), 4)
+        for p in self.productB.rental_service_ids:
+            if p.uom_id == self.uom_month:
+                self.assertEqual(p.lst_price, 2000)
+                check_month_B = True
+            if p.uom_id == self.uom_day:
+                self.assertEqual(p.lst_price, 200)
+                check_day_B = True
+            if p.uom_id == self.uom_hour:
+                self.assertEqual(p.lst_price, 20)
+                check_hour_B = True
+            if p.uom_id == self.uom_week:
+                self.assertEqual(p.lst_price, 800)
+                check_week_B = True
+        self.assertTrue(check_hour_B)
+        self.assertTrue(check_day_B)
+        self.assertTrue(check_month_B)
+        self.assertTrue(check_week_B)
+
+    def test_01_rental_onchange_productA(self):
+        """
+        check onchange functions by setting of display_product_id
+        check onchange functions by changing of product_uom
+        """
+        line = (
+            self.env["sale.order.line"]
+            .with_context(type_id=self.rental_sale_type.id)
+            .new(
+                {
+                    "order_id": self.rental_order.id,
+                    "display_product_id": self.productA.id,
+                    "start_date": self.today,
+                    "end_date": self.date_three_month_later,
+                }
+            )
+        )
+        line.onchange_display_product_id()
+        res = line.product_id_change()
+        # check uom domain
+        check_uom_domain = False
+        if "domain" in res and "product_uom" in res["domain"]:
+            self.assertEqual(len(res["domain"]["product_uom"][0][2]), 4)
+            check_uom_domain = True
+        self.assertTrue(check_uom_domain)
+        line.onchange_rental()
+        line.product_uom_change()
+        line.rental_product_id_change()
+        _run_sol_onchange_date(line)
+        # self._print_sol(line)
+        self.assertEqual(line.rental, True)
+        self.assertEqual(line.rental_type, "new_rental")
+        self.assertEqual(line.can_sell_rental, False)
+        self.assertEqual(line.product_id, self.productA.product_rental_day_id)
+        self.assertEqual(line.display_product_id, self.productA)
+        self.assertEqual(line.product_uom, self.uom_day)
+        self.assertEqual(line.product_uom_qty > 80, True)
+        self.assertEqual(line.rental_qty, 1)
+        self.assertEqual(line.number_of_time_unit > 80, True)
+
+        # Change product_uom manually
+        _run_sol_onchange_product_uom(line, self.uom_month)
+        # self._print_sol(line)
+        self.assertEqual(line.product_id, self.productA.product_rental_month_id)
+        self.assertEqual(line.display_product_id, self.productA)
+        self.assertEqual(line.product_uom, self.uom_month)
+        self.assertEqual(line.product_uom_qty, 3)
+        self.assertEqual(line.rental_qty, 1)
+        self.assertEqual(line.number_of_time_unit, 3)
+
+    def test_02_rental_onchange_productC(self):
+        """
+        check auto detect time_uom "Month"
+        check onchange functions by changing of can_sell_rental
+        check onchange functions by changing of rental
+        """
+        self.productC.write(
+            {
+                "rental_of_month": True,
+            }
+        )
+        line = (
+            self.env["sale.order.line"]
+            .with_context(type_id=self.rental_sale_type.id)
+            .new(
+                {
+                    "order_id": self.rental_order.id,
+                    "display_product_id": self.productC.id,
+                    "start_date": self.today,
+                    "end_date": self.date_three_month_later,
+                }
+            )
+        )
+        line.onchange_display_product_id()
+        res = line.product_id_change()
+        # check uom domain
+        check_uom_domain = False
+        if "domain" in res and "product_uom" in res["domain"]:
+            self.assertEqual(res["domain"]["product_uom"][0][2][0], self.uom_month.id)
+            check_uom_domain = True
+        self.assertTrue(check_uom_domain)
+        line.onchange_rental()
+        line.product_uom_change()
+        line.rental_product_id_change()
+        _run_sol_onchange_date(line)
+        # self._print_sol(line)
+        self.assertEqual(line.rental, True)
+        self.assertEqual(line.rental_type, "new_rental")
+        self.assertEqual(line.can_sell_rental, False)
+        self.assertEqual(line.product_id, self.productC.product_rental_month_id)
+        self.assertEqual(line.display_product_id, self.productC)
+        self.assertEqual(line.product_uom, self.uom_month)
+        self.assertEqual(line.product_uom_qty, 3)
+        self.assertEqual(line.rental_qty, 1)
+        self.assertEqual(line.number_of_time_unit, 3)
+
+        # Change can_sell_rental -> True manually
+        _run_sol_onchange_can_sell_rental(line, True)
+        # self._print_sol(line)
+        self.assertEqual(line.rental, False)
+        self.assertEqual(line.rental_type, False)
+        self.assertEqual(line.can_sell_rental, True)
+        self.assertEqual(line.product_id, self.productC)
+        self.assertEqual(line.display_product_id, self.productC)
+        self.assertEqual(line.product_uom, self.uom_unit)
+        self.assertEqual(line.rental_qty, 0)
+
+        # Change rental -> True manually
+        _run_sol_onchange_rental(line, True)
+        # self._print_sol(line)
+        self.assertEqual(line.rental, True)
+        self.assertEqual(line.rental_type, "new_rental")
+        self.assertEqual(line.can_sell_rental, False)
+        self.assertEqual(line.product_id, self.productC.product_rental_month_id)
+        self.assertEqual(line.display_product_id, self.productC)
+        self.assertEqual(line.product_uom, self.uom_month)
+        self.assertEqual(line.rental_qty, 1)
+
+    def test_03_rental_pricelist_items(self):
+        # add scale price of product A
+        #    Day     Price
+        #      1     100
+        #     20      90
+        #     45      80
+        #     80      70
+        #
+        #    Week    Price
+        #      1      400
+        #      4      350
+        #      9      300
+        #
+        #    Month   Price
+        #      1     1000
+        #      2      900
+        #      3      800
+        #
+        # add item from product form view
+        self.productA.write(
+            {
+                "day_scale_pricelist_item_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "min_quantity": 20,
+                            "fixed_price": 90,
+                            "applied_on": "0_product_variant",
+                            "compute_price": "fixed",
+                            "product_id": self.productA.product_rental_day_id.id,
+                            "pricelist_id": self.test_pricelist.id,
+                        },
+                    ),
+                    (
+                        0,
+                        0,
+                        {
+                            "min_quantity": 45,
+                            "fixed_price": 80,
+                            "applied_on": "0_product_variant",
+                            "compute_price": "fixed",
+                            "product_id": self.productA.product_rental_day_id.id,
+                            "pricelist_id": self.test_pricelist.id,
+                        },
+                    ),
+                ],
+            }
+        )
+        self.productA.write(
+            {
+                "month_scale_pricelist_item_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "min_quantity": 2,
+                            "fixed_price": 900,
+                            "applied_on": "0_product_variant",
+                            "compute_price": "fixed",
+                            "product_id": self.productA.product_rental_month_id.id,
+                            "pricelist_id": self.test_pricelist.id,
+                        },
+                    ),
+                ],
+            }
+        )
+        self.productA.write(
+            {
+                "week_scale_pricelist_item_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "min_quantity": 4,
+                            "fixed_price": 350,
+                            "applied_on": "0_product_variant",
+                            "compute_price": "fixed",
+                            "product_id": self.productA.product_rental_week_id.id,
+                            "pricelist_id": self.test_pricelist.id,
+                        },
+                    ),
+                ],
+            }
+        )
+
+        # add item from pricelist
+        item1 = self.env["product.pricelist.item"].create(
+            {
+                "applied_on": "0_product_variant",
+                "compute_price": "fixed",
+                "product_id": self.productA.product_rental_day_id.id,
+                "pricelist_id": self.test_pricelist.id,
+                "min_quantity": 80,
+                "fixed_price": 70,
+            }
+        )
+        item1._onchange_product_id()
+        self.assertEqual(item1.day_item_id, self.productA)
+        item2 = self.env["product.pricelist.item"].create(
+            {
+                "applied_on": "0_product_variant",
+                "compute_price": "fixed",
+                "product_id": self.productA.product_rental_month_id.id,
+                "pricelist_id": self.test_pricelist.id,
+                "min_quantity": 3,
+                "fixed_price": 800,
+            }
+        )
+        item2._onchange_product_id()
+        self.assertEqual(item2.month_item_id, self.productA)
+        item3 = self.env["product.pricelist.item"].create(
+            {
+                "applied_on": "0_product_variant",
+                "compute_price": "fixed",
+                "product_id": self.productA.product_rental_week_id.id,
+                "pricelist_id": self.test_pricelist.id,
+                "min_quantity": 9,
+                "fixed_price": 300,
+            }
+        )
+        item3._onchange_product_id()
+        self.assertEqual(item3.week_item_id, self.productA)
+
+        line = (
+            self.env["sale.order.line"]
+            .with_context(type_id=self.rental_sale_type.id)
+            .new(
+                {
+                    "order_id": self.rental_order.id,
+                    "display_product_id": self.productA.id,
+                    "start_date": self.today,
+                    "end_date": self.date_three_month_later,
+                }
+            )
+        )
+        _run_sol_onchange_display_product_id(line)
+        # check price of days
+        _run_sol_onchange_date(line)
+        self.assertEqual(line.product_uom_qty > 80, True)
+        self.assertEqual(line.price_unit, 70)
+        _run_sol_onchange_date(line, end_date=self.date_two_month_later)
+        self.assertEqual(line.product_uom_qty > 45, True)
+        self.assertEqual(line.price_unit, 80)
+        _run_sol_onchange_date(line, end_date=self.date_one_month_later)
+        self.assertEqual(line.product_uom_qty > 20, True)
+        self.assertEqual(line.price_unit, 90)
+        _run_sol_onchange_date(line, end_date=self.tomorrow)
+        self.assertEqual(line.product_uom_qty, 2)
+        self.assertEqual(line.price_unit, 100)
+
+        # check price of months
+        _run_sol_onchange_product_uom(line, self.uom_month)
+        _run_sol_onchange_date(line, end_date=self.date_28_day_later)  # check round
+        self.assertEqual(line.product_uom_qty, 1)
+        self.assertEqual(line.price_unit, 1000)
+        _run_sol_onchange_date(line, end_date=self.date_63_day_later)  # check round
+        self.assertEqual(line.product_uom_qty, 2)
+        self.assertEqual(line.price_unit, 900)
+        _run_sol_onchange_date(line, end_date=self.date_three_month_later)
+        self.assertEqual(line.product_uom_qty, 3)
+        self.assertEqual(line.price_unit, 800)
+
+        # check price of weeks
+        _run_sol_onchange_product_uom(line, self.uom_week)
+        _run_sol_onchange_date(line, end_date=self.tomorrow)
+        self.assertEqual(line.product_uom_qty, 1)
+        self.assertEqual(line.price_unit, 400)
+        _run_sol_onchange_date(line, end_date=self.date_28_day_later)  # check round
+        self.assertEqual(line.product_uom_qty, 5)
+        self.assertEqual(line.price_unit, 350)
+        _run_sol_onchange_date(line, end_date=self.date_63_day_later)  # check round
+        self.assertEqual(line.product_uom_qty, 10)
+        self.assertEqual(line.price_unit, 300)
+
+    def test_04_check_rental_order_line_productD(self):
+        """
+        check function check_rental_order_line()
+        """
+        line = (
+            self.env["sale.order.line"]
+            .with_context(type_id=self.rental_sale_type.id)
+            .new(
+                {
+                    "order_id": self.rental_order.id,
+                    "display_product_id": self.productD.id,
+                }
+            )
+        )
+        line.onchange_display_product_id()
+        line.product_id_change()
+        line.rental = True
+        vals = line._convert_to_write(line._cache)
+        self.env["sale.order.line"].create(vals)
+        with self.assertRaises(exceptions.UserError) as e:
+            self.rental_order.action_confirm()
+        self.assertEqual(
+            "The product Product D is not correctly configured.", str(e.exception)
+        )
+
+    def test_05_check_rental_productE(self):
+        self.assertEqual(len(self.productE.rental_service_ids), 1)
+        rental_serviceE = self.productE.rental_service_ids[0]
+        # check type and must_have_dates of product
+        self.assertEqual(rental_serviceE.type, "service")
+        self.assertEqual(rental_serviceE.must_have_dates, True)
+        with self.assertRaises(ValidationError) as e:
+            rental_serviceE.type = "consu"
+        self.assertEqual(
+            "The rental product 'Rental of Product E (Day(s))' "
+            "must be of type 'Service'.",
+            str(e.exception),
+        )
+        with self.assertRaises(ValidationError) as e:
+            rental_serviceE.must_have_dates = False
+        self.assertEqual(
+            "The rental product 'Rental of Product E (Day(s))'"
+            " must have the option 'Must Have Start and End Dates' checked.",
+            str(e.exception),
+        )
+        # check onchange method of product.pricelist.item
+        self.productE.write(
+            {
+                "hour_scale_pricelist_item_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "min_quantity": 3,
+                            "fixed_price": 600,
+                            "applied_on": "0_product_variant",
+                            "compute_price": "fixed",
+                            "product_id": self.productE.product_rental_day_id.id,
+                            "pricelist_id": self.test_pricelist.id,
+                        },
+                    ),
+                ],
+            }
+        )
+        # add item from pricelist
+        item1 = self.env["product.pricelist.item"].create(
+            {
+                "applied_on": "0_product_variant",
+                "compute_price": "fixed",
+                "product_id": self.productE.product_rental_day_id.id,
+                "pricelist_id": self.test_pricelist.id,
+                "min_quantity": 80,
+                "fixed_price": 70,
+            }
+        )
+        item1._onchange_product_id()
+        self.assertEqual(item1.day_item_id, self.productE)
+        # check default_code
+        self.assertEqual(self.productE.default_code, "PRD-E123")
+        self.assertEqual(rental_serviceE.default_code, "RENT-D-PRD-E123")
+        # update and check default_code
+        self.productE.default_code = "PRD-E110"
+        self.assertEqual(self.productE.default_code, "PRD-E110")
+        self.assertEqual(rental_serviceE.default_code, "RENT-D-PRD-E110")
+        # update and check name
+        self.productE.name = "Product E1"
+        self.assertEqual(rental_serviceE.name, "Rental of Product E1 (Day(s))")
+        # update active
+        self.productE.active = False
+        self.assertEqual(rental_serviceE.active, False)
+        self.productE.active = True
+        self.assertTrue(rental_serviceE.active)
+
+    def test_06_check_start_end_dates_productF(self):
+        rental_order = (
+            self.env["sale.order"]
+            .with_context(default_type_id=self.rental_sale_type.id)
+            .create(
+                {
+                    "partner_id": self.partnerA.id,
+                    "pricelist_id": self.test_pricelist.id,
+                }
+            )
+        )
+        line = (
+            self.env["sale.order.line"]
+            .with_context(type_id=self.rental_sale_type.id)
+            .new(
+                {
+                    "order_id": rental_order.id,
+                    "display_product_id": self.productF.id,
+                }
+            )
+        )
+        line.onchange_display_product_id()
+        line.product_id_change()
+        line.onchange_rental()
+        line.product_uom_change()
+        line.rental_product_id_change()
+        _run_sol_onchange_date(line)
+        line.start_end_dates_product_id_change()
+        # no dates avaiavlbe
+        self.assertEqual(line.start_date, False)
+        self.assertEqual(line.end_date, False)
+        # set dates on rental order
+        rental_order.update(
+            {
+                "default_start_date": self.today,
+                "default_end_date": self.tomorrow,
+            }
+        )
+        line.start_end_dates_product_id_change()
+        self.assertEqual(line.start_date, self.today)
+        self.assertEqual(line.end_date, self.tomorrow)
+
+    def test_07_copy_variant_images(self):
+        """Check option rental_service_copy_image"""
+        f = io.BytesIO()
+        Image.new("RGB", (800, 500), "#000000").save(f, "PNG")
+        f.seek(0)
+        image_black = base64.b64encode(f.read())
+        self.assertFalse(self.productA.image_variant_1920)
+        self.assertFalse(self.productA.product_rental_month_id.image_variant_1920)
+        self.assertFalse(self.productA.product_rental_day_id.image_variant_1920)
+        self.assertFalse(self.productA.product_rental_hour_id.image_variant_1920)
+        self.productA.write({"image_variant_1920": image_black})
+        self.assertTrue(self.productA.image_variant_1920)
+        self.assertTrue(self.productA.product_rental_month_id.image_variant_1920)
+        self.assertTrue(self.productA.product_rental_day_id.image_variant_1920)
+        self.assertTrue(self.productA.product_rental_hour_id.image_variant_1920)
