@@ -2,7 +2,7 @@
 
 {
     "name": "Rental Pricelist",
-    "summary": 'Enables the user to define different rental prices with time uom ("Month", "Day" and "Hour").',  # noqa: B950
+    "summary": 'Enables the user to define different rental prices with time uom ("Month", "Day" and "Hour").',  # noqa: B950, E501
     "usage": """
 Create a rentable product:
  * Go to Rentals > Configuration > Settings.
@@ -25,7 +25,8 @@ Create a rentable product:
  * Add a usual price for one hour, one day or one month.
  * Add bulk prices, e.g. one day costs 300 €, 7 days 290 €, 21 days 250 €, and so on.
 
-Hint: The (bulk) prices are added in the product form view of the storable, rentable product
+Hint: The (bulk) prices are added in the product form view of the
+storable, rentable product
 but are actually used for its related rental services!
 
 Create a rental order:
@@ -40,7 +41,7 @@ Create a rental order:
 
 Please also see the usage section of sale_rental and rental_base module.
     """,
-    "version": "16.0.1.0.2",
+    "version": "18.0.1.0.2",
     "category": "Rental",
     "author": "elego Software Solutions GmbH, Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/vertical-rental",

@@ -63,7 +63,7 @@
                                 name="rental_service_default_code_suffix_week"
                                 string="Suffix Code"
                             />
-                            </group>
+                        </group>
                         <group name="service_hour" string="Hourly Rentals">
                             <field
                                 name="rental_service_name_prefix_hour"

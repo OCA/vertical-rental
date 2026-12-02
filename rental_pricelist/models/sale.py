@@ -212,7 +212,8 @@ class SaleOrderLine(models.Model):
                             "On the sale order line with rental service %(name)s, "
                             "you are trying to extend a rental with a rental "
                             "quantity (%(qty)s) that is different from the quantity "
-                            "of the original rental (%(extension_qty)s). This is not supported."
+                            "of the original rental (%(extension_qty)s). This is not "
+                            "supported."
                         )
                         % {
                             "name": line.product_id.name,

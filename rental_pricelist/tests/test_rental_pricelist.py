@@ -573,7 +573,8 @@ class TestRentalPricelist(RentalStockCommon):
         with self.assertRaises(ValidationError) as e:
             rental_serviceE.type = "consu"
         self.assertEqual(
-            "The rental product 'Rental of Product E (Day(s))' must be of type 'Service'.",
+            "The rental product 'Rental of Product E (Day(s))' "
+            "must be of type 'Service'.",
             str(e.exception),
         )
         with self.assertRaises(ValidationError) as e:

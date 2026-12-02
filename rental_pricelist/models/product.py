@@ -138,22 +138,20 @@ class ProductProduct(models.Model):
                 if product.type != "service":
                     raise ValidationError(
                         _(
-                            "The rental product '%(name)s' must be of type 'Service'."
-                            % {"name": product.name}
-                        )
+                            "The rental product '{name}' must be of type 'Service'."
+                        ).format(name=product.name)
                     )
                 if not product.must_have_dates:
                     raise ValidationError(
                         _(
-                            "The rental product '%(name)s' must have the option "
+                            "The rental product '{name}' must have the option "
                             "'Must Have Start and End Dates' checked."
-                        )
-                        % {"name": product.name}
+                        ).format(name=product.name)
                     )
 
     @api.model
     def _get_rental_service_prefix_suffix(self, field, str_type, rental_type):
-        field_name = "rental_service_%s_%s_%s" % (field, str_type, rental_type)
+        field_name = f"rental_service_{field}_{str_type}_{rental_type}"
         res = getattr(self.env.user.company_id, field_name)
         return res
 
@@ -222,9 +220,9 @@ class ProductProduct(models.Model):
         suffix = self._get_rental_service_prefix_suffix("name", "suffix", rental_type)
         name = sp_name
         if prefix:
-            name = "%s %s" % (prefix, name)
+            name = f"{prefix} {name}"
         if suffix:
-            name = "%s %s" % (name, suffix)
+            name = f"{name} {suffix}"
         return name
 
     def _get_rental_service_default_code(self, rental_type, sp_code):
@@ -238,9 +236,9 @@ class ProductProduct(models.Model):
         default_code = sp_code
         if default_code:
             if prefix:
-                default_code = "%s-%s" % (prefix, default_code)
+                default_code = f"{prefix}-{default_code}"
             if suffix:
-                default_code = "%s-%s" % (default_code, suffix)
+                default_code = f"{default_code}-{suffix}"
         else:
             default_code = ""
         return default_code
@@ -250,13 +248,12 @@ class ProductProduct(models.Model):
         uom = self._get_rental_service_uom(rental_type)
         values = {
             "hw_product_id": product.id,
-            "name": _(
-                "Rental of %(product)s (%(uom)s)"
-                % {"product": product.name, "uom": uom.name}
+            "name": _("Rental of {product} ({uom})").format(
+                product=product.name, uom=uom.name
             ),
             "categ_id": product.categ_id.id,
             "copy_image": True,
-            "default_code": "RENT-%s-%s" % (rental_type.upper(), product.default_code),
+            "default_code": f"RENT-{rental_type.upper()}-{product.default_code}",
         }
         res = (
             self.env["create.rental.product"]
@@ -344,7 +341,7 @@ class ProductProduct(models.Model):
         self.rental_service_ids.write(service_vals)
 
     def write(self, vals):
-        res = super(ProductProduct, self).write(vals)
+        res = super().write(vals)
         for p in self:
             # Create service product automatically
             if vals.get("rental_of_month", False):
@@ -438,16 +435,16 @@ class ProductProduct(models.Model):
                     "income_analytic_account_id", False
                 )
             else:
-                ext_vals[
-                    "income_analytic_account_id"
-                ] = res.income_analytic_account_id.id
+                ext_vals["income_analytic_account_id"] = (
+                    res.income_analytic_account_id.id
+                )
             if "expense_analytic_account_id" in vals:
                 ext_vals["expense_analytic_account_id"] = vals.get(
                     "expense_analytic_account_id", False
                 )
             else:
-                ext_vals[
-                    "expense_analytic_account_id"
-                ] = res.expense_analytic_account_id.id
+                ext_vals["expense_analytic_account_id"] = (
+                    res.expense_analytic_account_id.id
+                )
         res.write(ext_vals)
         return res

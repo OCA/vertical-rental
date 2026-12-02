@@ -4,7 +4,8 @@
     <record id="product_normal_form_view" model="ir.ui.view">
         <field name="name">view.product.product.form</field>
         <field name="model">product.product</field>
-        <field name="priority">112</field> <!--Priority greater than 100-->
+        <field name="priority">112</field>
+        <!--Priority greater than 100-->
         <field name="inherit_id" ref="product.product_normal_form_view" />
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
