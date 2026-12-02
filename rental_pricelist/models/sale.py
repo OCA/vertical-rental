@@ -4,13 +4,6 @@ from odoo import _, api, exceptions, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import float_compare
 
-RENTAL_UOM_MAP = [
-    ("rental_of_day", "day", "product_rental_day_id"),
-    ("rental_of_week", "week", "product_rental_week_id"),
-    ("rental_of_month", "month", "product_rental_month_id"),
-    ("rental_of_hour", "hour", "product_rental_hour_id"),
-]
-
 
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
@@ -23,7 +16,7 @@ class SaleOrderLine(models.Model):
 
     display_product_id = fields.Many2one(
         comodel_name="product.product",
-        string="Product",
+        string="Rental Product",
         domain=lambda self: self._get_product_domain(),
     )
 
@@ -42,40 +35,44 @@ class SaleOrderLine(models.Model):
         domain = [
             "|",
             "&",
-            ("type", "in", ["product", "consu"]),
+            ("type", "=", "consu"),
             "|",
             ("sale_ok", "=", True),
             ("rental", "=", True),
             "&",
             ("type", "=", "service"),
-            "&",
             ("sale_ok", "=", True),
-            ("rental", "=", False),
         ]
         return domain
 
     def _set_product_id(self):
         self.ensure_one()
-
-        if not self.display_product_id:
-            return
-
-        if not self.rental:
+        if self.rental and self.display_product_id:
+            time_uoms = self._get_time_uom()
+            if self.display_product_id.rental_of_day:
+                self.product_uom = time_uoms["day"]
+                self.product_id = self.display_product_id.product_rental_day_id
+            elif self.display_product_id.rental_of_month:
+                self.product_uom = time_uoms["month"]
+                self.product_id = self.display_product_id.product_rental_month_id
+            elif self.display_product_id.rental_of_week:
+                self.product_uom = time_uoms["week"]
+                self.product_id = self.display_product_id.product_rental_week_id
+            elif self.display_product_id.rental_of_hour:
+                self.product_uom = time_uoms["hour"]
+                self.product_id = self.display_product_id.product_rental_hour_id
+            else:
+                self.rental = False
+                self.product_id = self.display_product_id
+                # raise exceptions.UserError(
+                #     _("The product has no related rental services.")
+                # )
+        elif not self.rental and self.display_product_id:
             self.product_id = self.display_product_id
-            return
-
-        time_uoms = self._get_time_uom()
-        product = self.display_product_id
-
-        for flag, unit, field in RENTAL_UOM_MAP:
-            if getattr(product, flag):
-                self.product_uom = time_uoms[unit]
-                self.product_id = getattr(product, field)
-                return
-
-        # fallback
-        self.rental = False
-        self.product_id = product
+        if self.product_id and self.product_id.income_analytic_account_id:
+            self.analytic_distribution = {
+                str(self.product_id.income_analytic_account_id.id): 100
+            }
 
     @api.onchange("display_product_id")
     def onchange_display_product_id(self):
@@ -137,17 +134,17 @@ class SaleOrderLine(models.Model):
             res["warning"] = {
                 "title": _("Not enough stock!"),
                 "message": _(
-                    "You want to rent %(qty).2f %(product_name)s but you only "
-                    "have %(avail_qty).2f %(in_loc_name)s currently available on the "
-                    'stock location "%(in_loc_name)s"! Make sure that you '
-                    "get some units back in the meantime or "
-                    're-supply the stock location "%(in_loc_name)s".'
+                    "You want to rent %(rental_qty).2f %(uom)s but you "
+                    "only have %(avail_qty).2f %(uom)s currently available "
+                    'on the stock location "%(rental_in)s"! Make sure that '
+                    "you get some units back in the meantime or re-supply "
+                    'the stock location "%(rental_in)s".'
                 )
                 % {
-                    "qty": self.rental_qty,
-                    "product_name": self.product_id.rented_product_id.uom_id.name,
+                    "rental_qty": self.rental_qty,
+                    "uom": self.product_id.rented_product_id.uom_id.name,
                     "avail_qty": in_location_available_qty,
-                    "in_loc_name": rental_in_location.name,
+                    "rental_in": rental_in_location.name,
                 },
             }
         return res
@@ -209,14 +206,14 @@ class SaleOrderLine(models.Model):
                 if line.rental_qty != line.extension_rental_id.rental_qty:
                     raise ValidationError(
                         _(
-                            "On the sale order line with rental service %(name)s, "
-                            "you are trying to extend a rental with a rental "
-                            "quantity (%(qty)s) that is different from the quantity "
-                            "of the original rental (%(extension_qty)s). This is not "
-                            "supported."
+                            "On the sale order line with rental service "
+                            "%(product)s, you are trying to extend a rental "
+                            "with a rental quantity (%(qty)s) that is "
+                            "different from the quantity of the original "
+                            "rental (%(extension_qty)s). This is not supported."
                         )
                         % {
-                            "name": line.product_id.name,
+                            "product": line.product_id.name,
                             "qty": line.rental_qty,
                             "extension_qty": line.extension_rental_id.rental_qty,
                         }
@@ -228,41 +225,44 @@ class SaleOrderLine(models.Model):
                             'On the "new rental" sale order line with product '
                             '"%s", we should have a rental service product!'
                         )
-                        % line.product_id.name
+                        % (line.product_id.name)
                     )
             elif line.sell_rental_id:
                 if line.product_uom_qty != line.sell_rental_id.rental_qty:
                     raise ValidationError(
                         _(
-                            "On the sale order line with product %(name)s "
+                            "On the sale order line with product %(product)s "
                             "you are trying to sell a rented product with a "
-                            "quantity (%(qty)s) that is different from the rented "
-                            "quantity (%(rental_qty)s). This is not supported."
+                            "quantity (%(sold_qty)s) that is different from "
+                            "the rented quantity (%(rented_qty)s). This is "
+                            "not supported."
                         )
                         % {
-                            "name": line.product_id.name,
-                            "qty": line.product_uom_qty,
-                            "rental_qty": line.sell_rental_id.rental_qty,
+                            "product": line.product_id.name,
+                            "sold_qty": line.product_uom_qty,
+                            "rented_qty": line.sell_rental_id.rental_qty,
                         }
                     )
 
     @api.onchange("rental_qty", "number_of_time_unit", "product_id")
     def rental_qty_number_of_days_change(self):
         if self.product_id.rented_product_id:
-            qty = self.rental_qty * self.number_of_time_unit
+            qty = self.rental_qty * self._get_number_of_time_unit()
             self.product_uom_qty = qty
 
     def _get_product_rental_uom_ids(self):
         self.ensure_one()
-
         time_uoms = self._get_time_uom()
-        product = self.display_product_id
-
-        return [
-            time_uoms[uom].id
-            for flag, uom, field in RENTAL_UOM_MAP
-            if getattr(product, flag, False)
-        ]
+        uom_ids = []
+        if self.display_product_id.rental_of_month:
+            uom_ids.append(time_uoms["month"].id)
+        if self.display_product_id.rental_of_week:
+            uom_ids.append(time_uoms["week"].id)
+        if self.display_product_id.rental_of_day:
+            uom_ids.append(time_uoms["day"].id)
+        if self.display_product_id.rental_of_hour:
+            uom_ids.append(time_uoms["hour"].id)
+        return uom_ids
 
     @api.onchange("product_id")
     def product_id_change(self):
@@ -325,15 +325,12 @@ class SaleOrder(models.Model):
     def _check_rental_order_line(self):
         for order in self:
             for line in order.order_line:
-                if (
-                    line.rental
-                    and line.product_id
-                    and line.product_id.type != "service"
-                ):
-                    raise exceptions.UserError(
-                        _("The product %s is not correctly configured.")
-                        % line.product_id.name
-                    )
+                if line.rental and line.product_id:
+                    if line.product_id.type != "service":
+                        raise exceptions.UserError(
+                            _("The product %s is not correctly configured.")
+                            % line.product_id.name
+                        )
 
     def action_confirm(self):
         self._check_rental_order_line()

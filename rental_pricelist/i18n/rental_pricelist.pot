@@ -4,8 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 16.0\n"
+"Project-Id-Version: Odoo Server 18.0\n"
 "Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-10-27 20:19+0000\n"
+"PO-Revision-Date: 2026-10-27 20:19+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -27,7 +29,7 @@ msgstr ""
 #. module: rental_pricelist
 #: model_terms:ir.ui.view,arch_db:rental_pricelist.product_normal_form_view
 msgid ""
-"<strong colspan=\"2\" attrs=\"{'invisible': [('product_rental_day_id', '=', False)]}\">\n"
+"<strong colspan=\"2\" invisible=\"not product_rental_day_id\">\n"
 "                                Bulk Prices\n"
 "                            </strong>"
 msgstr ""
@@ -35,7 +37,7 @@ msgstr ""
 #. module: rental_pricelist
 #: model_terms:ir.ui.view,arch_db:rental_pricelist.product_normal_form_view
 msgid ""
-"<strong colspan=\"2\" attrs=\"{'invisible': [('product_rental_hour_id', '=', False)]}\">\n"
+"<strong colspan=\"2\" invisible=\"not product_rental_hour_id\">\n"
 "                                Bulk Prices\n"
 "                            </strong>"
 msgstr ""
@@ -43,7 +45,7 @@ msgstr ""
 #. module: rental_pricelist
 #: model_terms:ir.ui.view,arch_db:rental_pricelist.product_normal_form_view
 msgid ""
-"<strong colspan=\"2\" attrs=\"{'invisible': [('product_rental_month_id', '=', False)]}\">\n"
+"<strong colspan=\"2\" invisible=\"not product_rental_month_id\">\n"
 "                                Bulk Prices\n"
 "                            </strong>"
 msgstr ""
@@ -51,7 +53,7 @@ msgstr ""
 #. module: rental_pricelist
 #: model_terms:ir.ui.view,arch_db:rental_pricelist.product_normal_form_view
 msgid ""
-"<strong colspan=\"2\" attrs=\"{'invisible': [('product_rental_week_id', '=', False)]}\">\n"
+"<strong colspan=\"2\" invisible=\"not product_rental_week_id\">\n"
 "                                Bulk Prices\n"
 "                            </strong>"
 msgstr ""
@@ -231,7 +233,6 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid ""
 "Missing \"Rental to Extend\" on the sale order line with rental service %s."
 msgstr ""
@@ -254,15 +255,12 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/product.py:0
-#: code:addons/rental_pricelist/models/product.py:0
-#, python-format
 msgid "No expected rental type (rental unit of measure) is found."
 msgstr ""
 
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid "Not enough stock!"
 msgstr ""
 
@@ -274,7 +272,6 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid ""
 "On the \"new rental\" sale order line with product \"%s\", we should have a "
 "rental service product!"
@@ -283,21 +280,19 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid ""
-"On the sale order line with product %(name)s you are trying to sell a rented"
-" product with a quantity (%(qty)s) that is different from the rented "
-"quantity (%(rental_qty)s). This is not supported."
+"On the sale order line with product %s you are trying to sell a rented "
+"product with a quantity (%s) that is different from the rented quantity "
+"(%s). This is not supported."
 msgstr ""
 
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid ""
-"On the sale order line with rental service %(name)s, you are trying to "
-"extend a rental with a rental quantity (%(qty)s) that is different from the "
-"quantity of the original rental (%(extension_qty)s). This is not supported."
+"On the sale order line with rental service %s, you are trying to extend a "
+"rental with a rental quantity (%s) that is different from the quantity of "
+"the original rental (%s). This is not supported."
 msgstr ""
 
 #. module: rental_pricelist
@@ -389,11 +384,6 @@ msgid "Pricelist Rule"
 msgstr ""
 
 #. module: rental_pricelist
-#: model:ir.model.fields,field_description:rental_pricelist.field_sale_order_line__display_product_id
-msgid "Product"
-msgstr ""
-
-#. module: rental_pricelist
 #: model:ir.model,name:rental_pricelist.model_product_product
 msgid "Product Variant"
 msgstr ""
@@ -401,6 +391,11 @@ msgstr ""
 #. module: rental_pricelist
 #: model_terms:ir.ui.view,arch_db:rental_pricelist.product_normal_form_view
 msgid "Rental Price"
+msgstr ""
+
+#. module: rental_pricelist
+#: model:ir.model.fields,field_description:rental_pricelist.field_sale_order_line__display_product_id
+msgid "Rental Product"
 msgstr ""
 
 #. module: rental_pricelist
@@ -435,8 +430,7 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/product.py:0
-#, python-format
-msgid "Rental of %(product)s (%(uom)s)product"
+msgid "Rental of %s (%s)"
 msgstr ""
 
 #. module: rental_pricelist
@@ -522,31 +516,27 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid "The product %s is not correctly configured."
 msgstr ""
 
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/product.py:0
-#, python-format
 msgid "The product has no related rental services."
 msgstr ""
 
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/product.py:0
-#, python-format
-msgid "The rental product '%(name)s' must be of type 'Service'.name"
+msgid "The rental product '%s' must be of type 'Service'."
 msgstr ""
 
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/product.py:0
-#, python-format
 msgid ""
-"The rental product '%(name)s' must have the option 'Must Have Start and End "
-"Dates' checked."
+"The rental product '%s' must have the option 'Must Have Start and End Dates'"
+" checked."
 msgstr ""
 
 #. module: rental_pricelist
@@ -578,10 +568,8 @@ msgstr ""
 #. module: rental_pricelist
 #. odoo-python
 #: code:addons/rental_pricelist/models/sale.py:0
-#, python-format
 msgid ""
-"You want to rent %(qty).2f %(product_name)s but you only have "
-"%(avail_qty).2f %(in_loc_name)s currently available on the stock location "
-"\"%(in_loc_name)s\"! Make sure that you get some units back in the meantime "
-"or re-supply the stock location \"%(in_loc_name)s\"."
+"You want to rent %.2f %s but you only have %.2f %s currently available on "
+"the stock location \"%s\"! Make sure that you get some units back in the "
+"meantime or re-supply the stock location \"%s\"."
 msgstr ""

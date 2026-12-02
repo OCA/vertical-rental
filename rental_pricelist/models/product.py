@@ -13,7 +13,12 @@ class ProductProduct(models.Model):
 
     def _default_pricelist(self):
         # TODO change default pricelist if country group exist
-        return self.env.ref("product.list0").id
+        # return self.env.ref("product.list0").id // the approach used in
+        # 16.0 is not working anymore. Falling back to choosing the first pricelist
+        # TODO: understand how a default pricelist is / was defined
+        pricelists = self.env["product.pricelist"].search([])
+        if pricelists:
+            return pricelists[0].id
 
     rental_of_month = fields.Boolean(
         string="Rented in months",
@@ -137,22 +142,22 @@ class ProductProduct(models.Model):
             if product.rented_product_id:
                 if product.type != "service":
                     raise ValidationError(
-                        _(
-                            "The rental product '{name}' must be of type 'Service'."
-                        ).format(name=product.name)
+                        _("The rental product '%s' must be of type 'Service'.")
+                        % product.name
                     )
                 if not product.must_have_dates:
                     raise ValidationError(
                         _(
-                            "The rental product '{name}' must have the option "
+                            "The rental product '%s' must have the option "
                             "'Must Have Start and End Dates' checked."
-                        ).format(name=product.name)
+                        )
+                        % product.name
                     )
 
     @api.model
     def _get_rental_service_prefix_suffix(self, field, str_type, rental_type):
         field_name = f"rental_service_{field}_{str_type}_{rental_type}"
-        res = getattr(self.env.user.company_id, field_name)
+        res = getattr(self.env.company, field_name)
         return res
 
     def _get_rental_service(self, rental_type):
@@ -248,9 +253,11 @@ class ProductProduct(models.Model):
         uom = self._get_rental_service_uom(rental_type)
         values = {
             "hw_product_id": product.id,
-            "name": _("Rental of {product} ({uom})").format(
-                product=product.name, uom=uom.name
-            ),
+            "name": _("Rental of %(product)s (%(uom)s)")
+            % {
+                "product": product.name,
+                "uom": uom.name,
+            },
             "categ_id": product.categ_id.id,
             "copy_image": True,
             "default_code": f"RENT-{rental_type.upper()}-{product.default_code}",

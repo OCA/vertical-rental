@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <odoo>
     <record id="view_order_form" model="ir.ui.view">
         <field name="name">rental_pricelist.view_order_form</field>
@@ -6,40 +5,48 @@
         <field name="inherit_id" ref="rental_base.view_order_form" />
         <field name="arch" type="xml">
             <xpath
-                expr="//field[@name='order_line']//field[@name='product_id']"
-                position="attributes"
-            >
-                <attribute name="invisible">1</attribute>
-            </xpath>
-            <xpath
-                expr="//field[@name='order_line']//tree//field[@name='product_id']"
+                expr="//field[@name='order_line']//list//field[@name='product_id']"
                 position="before"
             >
                 <field
                     name="display_product_id"
-                    attrs="{'required': [('display_type', '=', False)]}"
+                    required="not display_type"
                     context="{'type_id': parent.type_id}"
                 />
             </xpath>
             <xpath
-                expr="//field[@name='order_line']//tree//field[@name='product_id']"
+                expr="//field[@name='order_line']//list//field[@name='product_id']"
                 position="attributes"
             >
                 <attribute name="invisible">1</attribute>
             </xpath>
-            <xpath expr="//field[@name='product_id']" position="before">
+            <xpath
+                expr="//field[@name='order_line']//list//field[@name='product_uom_qty']"
+                position="before"
+            >
+                <field name="number_of_time_unit" optional="hide" />
+                <field name="rental_qty" optional="hide" />
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']//form//field[@name='product_id']"
+                position="attributes"
+            >
+                <attribute name="invisible">True</attribute>
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']//form//field[@name='product_id']"
+                position="before"
+            >
                 <field
                     name="display_product_id"
-                    attrs="{'required': [('display_type', '=', False)]}"
+                    required="not display_type"
                     context="{'type_id': parent.type_id}"
                 />
                 <field name="rental_ok" invisible="1" />
                 <field name="sale_ok" invisible="1" />
             </xpath>
             <xpath expr="//group[@id='rental_settings']" position="attributes">
-                <attribute
-                    name="attrs"
-                >{'invisible': [('rental_ok', '=', False)]}</attribute>
+                <attribute name="invisible">not rental_ok</attribute>
             </xpath>
             <xpath
                 expr="//group[@id='rental_settings']//field[@name='rental']"
@@ -51,15 +58,13 @@
                 expr="//group[@id='rental_settings']//field[@name='order_type']"
                 position="attributes"
             >
-                <attribute
-                    name="attrs"
-                >{'readonly': ['|', ('sale_ok', '=', False), ('rental_ok', '=', False)]}</attribute>
+                <attribute name="readonly">not sale_ok or not rental_ok</attribute>
             </xpath>
             <xpath
                 expr="//group[@id='rental_times']//field[@name='number_of_days']"
                 position="attributes"
             >
-                <attribute name="invisible">1</attribute>
+                <attribute name="invisible">True</attribute>
             </xpath>
             <xpath
                 expr="//group[@id='rental_times']//label[@for='product_uom_qty']"
@@ -74,7 +79,7 @@
                         force_save="1"
                         groups="uom.group_uom"
                         class="oe_inline oe_no_button"
-                        attrs="{'readonly': 1}"
+                        readonly="True"
                     />
                 </div>
             </xpath>

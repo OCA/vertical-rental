@@ -60,36 +60,42 @@ def _run_sol_onchange_rental(line, rental):
 
 
 class TestRentalPricelist(RentalStockCommon):
-    def setUp(self):
-        super().setUp()
-        self.uom_week = self.env.ref("rental_base.product_uom_week")
-        self.analytic_plan = self.env["account.analytic.plan"].create(
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env = cls.env(context=dict(cls.env.context, tracking_disable=True))
+
+        usd = cls.env.ref("base.USD")
+        if not usd.active:
+            usd.active = True
+
+        cls.analytic_plan = cls.env["account.analytic.plan"].create(
             {
                 "name": "Analytic Plan",
             }
         )
 
-        self.analytic_account_A = self.env["account.analytic.account"].create(
+        cls.analytic_account_A = cls.env["account.analytic.account"].create(
             {
                 "name": "Analytic Account A",
                 "code": "100001",
-                "plan_id": self.analytic_plan.id,
+                "plan_id": cls.analytic_plan.id,
             }
         )
-        self.analytic_account_B = self.env["account.analytic.account"].create(
+        cls.analytic_account_B = cls.env["account.analytic.account"].create(
             {
                 "name": "Analytic Account B",
                 "code": "100002",
-                "plan_id": self.analytic_plan.id,
+                "plan_id": cls.analytic_plan.id,
             }
         )
 
         # Product Created A, B, C
-        ProductObj = self.env["product.product"]
-        self.productA = ProductObj.create(
+        ProductObj = cls.env["product.product"]
+        cls.productA = ProductObj.create(
             {
                 "name": "Product A",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
                 "rental_of_month": True,
                 "rental_of_week": True,
@@ -99,64 +105,64 @@ class TestRentalPricelist(RentalStockCommon):
                 "rental_price_week": 400,
                 "rental_price_day": 100,
                 "rental_price_hour": 10,
-                "income_analytic_account_id": self.analytic_account_A.id,
-                "expense_analytic_account_id": self.analytic_account_A.id,
+                "income_analytic_account_id": cls.analytic_account_A.id,
+                "expense_analytic_account_id": cls.analytic_account_A.id,
             }
         )
-        self.productB = ProductObj.create(
+        cls.productB = ProductObj.create(
             {
                 "name": "Product B",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
             }
         )
-        self.productC = ProductObj.create(
+        cls.productC = ProductObj.create(
             {
                 "name": "Product C",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
             }
         )
-        self.productD = ProductObj.create(
+        cls.productD = ProductObj.create(
             {
                 "name": "Product D",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
             }
         )
-        self.productE = ProductObj.create(
+        cls.productE = ProductObj.create(
             {
                 "name": "Product E",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
                 "rental_of_day": True,
                 "rental_price_day": 500,
                 "default_code": "PRD-E123",
             }
         )
-        self.productF = ProductObj.create(
+        cls.productF = ProductObj.create(
             {
                 "name": "Product F",
-                "type": "product",
+                "type": "consu",
                 "rental": True,
                 "rental_of_hour": True,
                 "rental_price_hour": 1000,
             }
         )
-        self.today = fields.Date.from_string(fields.Date.today())
-        self.tomorrow = self.today + relativedelta(days=1)
-        self.date_28_day_later = self.today + relativedelta(days=28)
-        self.date_63_day_later = self.today + relativedelta(days=63)
-        self.date_one_month_later = self.today + relativedelta(months=1)
-        self.date_two_month_later = self.today + relativedelta(months=2)
-        self.date_three_month_later = self.today + relativedelta(months=3)
-        self.rental_order = (
-            self.env["sale.order"]
-            .with_context(default_type_id=self.rental_sale_type.id)
+        cls.today = fields.Date.today()
+        cls.tomorrow = cls.today + relativedelta(days=1)
+        cls.date_28_day_later = cls.today + relativedelta(days=28)
+        cls.date_63_day_later = cls.today + relativedelta(days=63)
+        cls.date_one_month_later = cls.today + relativedelta(months=1)
+        cls.date_two_month_later = cls.today + relativedelta(months=2)
+        cls.date_three_month_later = cls.today + relativedelta(months=3)
+        cls.rental_order = (
+            cls.env["sale.order"]
+            .with_context(default_type_id=cls.rental_sale_type.id)
             .create(
                 {
-                    "partner_id": self.partnerA.id,
-                    "pricelist_id": self.env.ref("product.list0").id,
+                    "partner_id": cls.partnerA.id,
+                    "pricelist_id": cls.test_pricelist.id,
                 }
             )
         )
@@ -393,7 +399,7 @@ class TestRentalPricelist(RentalStockCommon):
                             "applied_on": "0_product_variant",
                             "compute_price": "fixed",
                             "product_id": self.productA.product_rental_day_id.id,
-                            "pricelist_id": self.productA.def_pricelist_id.id,
+                            "pricelist_id": self.test_pricelist.id,
                         },
                     ),
                     (
@@ -405,7 +411,7 @@ class TestRentalPricelist(RentalStockCommon):
                             "applied_on": "0_product_variant",
                             "compute_price": "fixed",
                             "product_id": self.productA.product_rental_day_id.id,
-                            "pricelist_id": self.productA.def_pricelist_id.id,
+                            "pricelist_id": self.test_pricelist.id,
                         },
                     ),
                 ],
@@ -423,7 +429,7 @@ class TestRentalPricelist(RentalStockCommon):
                             "applied_on": "0_product_variant",
                             "compute_price": "fixed",
                             "product_id": self.productA.product_rental_month_id.id,
-                            "pricelist_id": self.productA.def_pricelist_id.id,
+                            "pricelist_id": self.test_pricelist.id,
                         },
                     ),
                 ],
@@ -441,7 +447,7 @@ class TestRentalPricelist(RentalStockCommon):
                             "applied_on": "0_product_variant",
                             "compute_price": "fixed",
                             "product_id": self.productA.product_rental_week_id.id,
-                            "pricelist_id": self.productA.def_pricelist_id.id,
+                            "pricelist_id": self.test_pricelist.id,
                         },
                     ),
                 ],
@@ -454,7 +460,7 @@ class TestRentalPricelist(RentalStockCommon):
                 "applied_on": "0_product_variant",
                 "compute_price": "fixed",
                 "product_id": self.productA.product_rental_day_id.id,
-                "pricelist_id": self.productA.def_pricelist_id.id,
+                "pricelist_id": self.test_pricelist.id,
                 "min_quantity": 80,
                 "fixed_price": 70,
             }
@@ -466,7 +472,7 @@ class TestRentalPricelist(RentalStockCommon):
                 "applied_on": "0_product_variant",
                 "compute_price": "fixed",
                 "product_id": self.productA.product_rental_month_id.id,
-                "pricelist_id": self.productA.def_pricelist_id.id,
+                "pricelist_id": self.test_pricelist.id,
                 "min_quantity": 3,
                 "fixed_price": 800,
             }
@@ -478,7 +484,7 @@ class TestRentalPricelist(RentalStockCommon):
                 "applied_on": "0_product_variant",
                 "compute_price": "fixed",
                 "product_id": self.productA.product_rental_week_id.id,
-                "pricelist_id": self.productA.def_pricelist_id.id,
+                "pricelist_id": self.test_pricelist.id,
                 "min_quantity": 9,
                 "fixed_price": 300,
             }
@@ -543,9 +549,7 @@ class TestRentalPricelist(RentalStockCommon):
         """
         line = (
             self.env["sale.order.line"]
-            .with_context(
-                type_id=self.rental_sale_type.id,
-            )
+            .with_context(type_id=self.rental_sale_type.id)
             .new(
                 {
                     "order_id": self.rental_order.id,
@@ -597,7 +601,7 @@ class TestRentalPricelist(RentalStockCommon):
                             "applied_on": "0_product_variant",
                             "compute_price": "fixed",
                             "product_id": self.productE.product_rental_day_id.id,
-                            "pricelist_id": self.productE.def_pricelist_id.id,
+                            "pricelist_id": self.test_pricelist.id,
                         },
                     ),
                 ],
@@ -609,7 +613,7 @@ class TestRentalPricelist(RentalStockCommon):
                 "applied_on": "0_product_variant",
                 "compute_price": "fixed",
                 "product_id": self.productE.product_rental_day_id.id,
-                "pricelist_id": self.productE.def_pricelist_id.id,
+                "pricelist_id": self.test_pricelist.id,
                 "min_quantity": 80,
                 "fixed_price": 70,
             }
@@ -635,21 +639,17 @@ class TestRentalPricelist(RentalStockCommon):
     def test_06_check_start_end_dates_productF(self):
         rental_order = (
             self.env["sale.order"]
-            .with_context(
-                default_type_id=self.rental_sale_type.id,
-            )
+            .with_context(default_type_id=self.rental_sale_type.id)
             .create(
                 {
                     "partner_id": self.partnerA.id,
-                    "pricelist_id": self.env.ref("product.list0").id,
+                    "pricelist_id": self.test_pricelist.id,
                 }
             )
         )
         line = (
             self.env["sale.order.line"]
-            .with_context(
-                type_id=self.rental_sale_type.id,
-            )
+            .with_context(type_id=self.rental_sale_type.id)
             .new(
                 {
                     "order_id": rental_order.id,
